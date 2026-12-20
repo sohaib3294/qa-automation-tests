@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Student Portal — QA Demo App</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 480px; padding: 0 1rem; }
+  label { display: block; margin-top: 1rem; font-weight: 600; }
+  input { width: 100%; padding: .6rem; margin-top: .3rem; box-sizing: border-box; }
+  button { margin-top: 1rem; padding: .6rem 1.2rem; cursor: pointer; }
+  .error { color: #b00020; margin-top: 1rem; }
+  .student-row { padding: .5rem 0; border-bottom: 1px solid #ddd; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+  <!-- Login view -->
+  <main id="login-view">
+    <h1>Student Portal Login</h1>
+    <form id="login-form" novalidate>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" />
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" />
+      <button type="submit">Login</button>
+      <p class="error" id="login-error" hidden></p>
+    </form>
+  </main>
+
+  <!-- Dashboard view (shown after a valid login) -->
+  <main id="dashboard-view" hidden>
+    <h1>Dashboard</h1>
+    <p id="welcome"></p>
+    <label for="search">Search students</label>
+    <input id="search" type="search" placeholder="Type a name..." />
+    <div id="student-list"></div>
+    <p class="empty" id="empty-message" hidden>No students found</p>
+  </main>
+
+<script>
+  // Demo credentials (test fixture only — not a real account).
+  var VALID_EMAIL = 'teacher@test.com';
+  var VALID_PASSWORD = 'correct-password';
+  var STUDENTS = ['Ali Raza', 'Sara Khan', 'Ahmed Hassan', 'Fatima Noor'];
+
+  var form = document.getElementById('login-form');
+  var error = document.getElementById('login-error');
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = document.getElementById('email').value.trim();
+    var password = document.getElementById('password').value;
+
+    if (!email || !password) {
+      error.textContent = 'Email and password are required';
+      error.hidden = false;
+      return;
+    }
+    if (email !== VALID_EMAIL || password !== VALID_PASSWORD) {
+      error.textContent = 'Invalid email or password';
+      error.hidden = false;
+      return;
+    }
+    error.hidden = true;
+    document.getElementById('login-view').hidden = true;
+    document.getElementById('dashboard-view').hidden = false;
+    document.getElementById('welcome').textContent = 'Welcome, ' + email;
+    history.pushState({}, '', '/dashboard');
+    renderStudents('');
+  });
+
+  function renderStudents(query) {
+    var list = document.getElementById('student-list');
+    var matches = STUDENTS.filter(function (name) {
+      return name.toLowerCase().includes(query.toLowerCase());
+    });
+    list.innerHTML = matches
+      .map(function (name) { return '<div class="student-row">' + name + '</div>'; })
+      .join('');
+    document.getElementById('empty-message').hidden = matches.length !== 0;
+  }
+
+  document.getElementById('search').addEventListener('input', function (e) {
+    renderStudents(e.target.value.trim());
+  });
+</script>
+</body>
+</html>
