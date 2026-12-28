@@ -37,3 +37,19 @@ test('search with no match shows empty message', async ({ page }) => {
   await expect(studentsPage.studentRows).toHaveCount(0);
   await expect(studentsPage.emptyMessage).toContainText('No students found');
 });
+
+test('partial search matching multiple students shows the result count', async ({ page }) => {
+  const studentsPage = new StudentsPage(page);
+  // "ra" appears in both "Ali Raza" and "Sara Khan".
+  await studentsPage.search('ra');
+  await expect(studentsPage.studentRows).toHaveCount(2);
+  await expect(studentsPage.resultCount).toHaveText('2 students');
+});
+
+test('search ignores extra spaces inside and around the query', async ({ page }) => {
+  const studentsPage = new StudentsPage(page);
+  await studentsPage.search('  ali    raza  ');
+  await expect(studentsPage.studentRows).toHaveCount(1);
+  await expect(studentsPage.studentRows.first()).toContainText('Ali Raza');
+  await expect(studentsPage.resultCount).toHaveText('1 student');
+});
