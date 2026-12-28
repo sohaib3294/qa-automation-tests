@@ -11,6 +11,7 @@
   button { margin-top: 1rem; padding: .6rem 1.2rem; cursor: pointer; }
   .error { color: #b00020; margin-top: 1rem; }
   .student-row { padding: .5rem 0; border-bottom: 1px solid #ddd; }
+  .result-count { color: #555; margin: .75rem 0 0; }
   [hidden] { display: none; }
 </style>
 </head>
@@ -23,8 +24,9 @@
       <input id="email" type="email" autocomplete="username" />
       <label for="password">Password</label>
       <input id="password" type="password" autocomplete="current-password" />
+      <button type="button" id="toggle-password" aria-pressed="false">Show password</button>
       <button type="submit">Login</button>
-      <p class="error" id="login-error" hidden></p>
+      <p class="error" id="login-error" role="alert" hidden></p>
     </form>
   </main>
 
@@ -34,56 +36,125 @@
     <p id="welcome"></p>
     <label for="search">Search students</label>
     <input id="search" type="search" placeholder="Type a name..." />
+    <p class="result-count" id="result-count" aria-live="polite"></p>
     <div id="student-list"></div>
     <p class="empty" id="empty-message" hidden>No students found</p>
+    <button type="button" id="logout">Logout</button>
   </main>
 
 <script>
   // Demo credentials (test fixture only — not a real account).
   var VALID_EMAIL = 'teacher@test.com';
   var VALID_PASSWORD = 'correct-password';
+  var SESSION_KEY = 'qa-demo-user';
   var STUDENTS = ['Ali Raza', 'Sara Khan', 'Ahmed Hassan', 'Fatima Noor'];
 
   var form = document.getElementById('login-form');
   var error = document.getElementById('login-error');
+  var emailInput = document.getElementById('email');
+  var passwordInput = document.getElementById('password');
+  var searchInput = document.getElementById('search');
 
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var email = document.getElementById('email').value.trim();
-    var password = document.getElementById('password').value;
+  function showError(message) {
+    error.textContent = message;
+    error.hidden = false;
+  }
 
-    if (!email || !password) {
-      error.textContent = 'Email and password are required';
-      error.hidden = false;
-      return;
-    }
-    if (email !== VALID_EMAIL || password !== VALID_PASSWORD) {
-      error.textContent = 'Invalid email or password';
-      error.hidden = false;
-      return;
-    }
+  function clearError() {
+    error.textContent = '';
     error.hidden = true;
+  }
+
+  // A stale error should not stay on screen while the user fixes the input.
+  emailInput.addEventListener('input', clearError);
+  passwordInput.addEventListener('input', clearError);
+
+  // Show/hide password toggle. type="button" so it never submits the form.
+  var toggleButton = document.getElementById('toggle-password');
+  toggleButton.addEventListener('click', function () {
+    var showing = passwordInput.type === 'text';
+    passwordInput.type = showing ? 'password' : 'text';
+    toggleButton.textContent = showing ? 'Show password' : 'Hide password';
+    toggleButton.setAttribute('aria-pressed', String(!showing));
+  });
+
+  function showDashboard(email) {
+    clearError();
     document.getElementById('login-view').hidden = true;
     document.getElementById('dashboard-view').hidden = false;
     document.getElementById('welcome').textContent = 'Welcome, ' + email;
+    renderStudents(searchInput.value);
+  }
+
+  function showLogin() {
+    document.getElementById('dashboard-view').hidden = true;
+    document.getElementById('login-view').hidden = false;
+    passwordInput.value = '';
+    passwordInput.type = 'password';
+    toggleButton.textContent = 'Show password';
+    toggleButton.setAttribute('aria-pressed', 'false');
+    searchInput.value = '';
+    clearError();
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    // Emails are case-insensitive and users paste them with stray spaces.
+    var email = emailInput.value.trim().toLowerCase();
+    var password = passwordInput.value;
+
+    if (!email || !password.trim()) {
+      showError('Email and password are required');
+      return;
+    }
+    if (email !== VALID_EMAIL || password !== VALID_PASSWORD) {
+      showError('Invalid email or password');
+      return;
+    }
+    // Session survives a page reload, but not closing the tab.
+    sessionStorage.setItem(SESSION_KEY, email);
     history.pushState({}, '', '/dashboard');
-    renderStudents('');
+    showDashboard(email);
   });
 
+  document.getElementById('logout').addEventListener('click', function () {
+    sessionStorage.removeItem(SESSION_KEY);
+    history.pushState({}, '', '/');
+    showLogin();
+  });
+
+  // Normalize so "  ali    raza " still matches "Ali Raza".
+  function normalize(text) {
+    return text.trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
   function renderStudents(query) {
-    var list = document.getElementById('student-list');
+    var normalizedQuery = normalize(query);
     var matches = STUDENTS.filter(function (name) {
-      return name.toLowerCase().includes(query.toLowerCase());
+      return normalize(name).includes(normalizedQuery);
     });
-    list.innerHTML = matches
-      .map(function (name) { return '<div class="student-row">' + name + '</div>'; })
-      .join('');
+    var list = document.getElementById('student-list');
+    list.textContent = '';
+    matches.forEach(function (name) {
+      var row = document.createElement('div');
+      row.className = 'student-row';
+      row.textContent = name;
+      list.appendChild(row);
+    });
+    document.getElementById('result-count').textContent =
+      matches.length + (matches.length === 1 ? ' student' : ' students');
     document.getElementById('empty-message').hidden = matches.length !== 0;
   }
 
-  document.getElementById('search').addEventListener('input', function (e) {
-    renderStudents(e.target.value.trim());
+  searchInput.addEventListener('input', function (e) {
+    renderStudents(e.target.value);
   });
+
+  // Restore the session on reload instead of bouncing back to login.
+  var savedUser = sessionStorage.getItem(SESSION_KEY);
+  if (savedUser) {
+    showDashboard(savedUser);
+  }
 </script>
 </body>
 </html>
