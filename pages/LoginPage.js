@@ -4,8 +4,10 @@
 class LoginPage {
   constructor(page) {
     this.page = page;
+    this.heading = page.getByRole('heading', { name: 'Student Portal Login' });
     this.emailInput = page.locator('#email');
     this.passwordInput = page.locator('#password');
+    this.togglePasswordButton = page.locator('#toggle-password');
     this.submitButton = page.locator('button[type=submit]');
     this.errorMessage = page.locator('.error');
   }
